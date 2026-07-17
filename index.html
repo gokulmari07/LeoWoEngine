@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ATLAS status indicators — interactive examples</title>
+<style>
+  :root{
+    --bg:#fafafa; --surface-1:#ffffff; --surface-2:#f4f4f5;
+    --border:#e4e4e7; --border-strong:#d4d4d8;
+    --text-primary:#18181b; --text-secondary:#52525b; --text-muted:#a1a1aa;
+    --text-accent:#4f46e5; --bg-accent:#eef2ff; --border-accent:#c7d2fe;
+    --text-success:#15803d; --bg-success:#f0fdf4; --border-success:#bbf7d0;
+    --text-warning:#b45309; --bg-warning:#fffbeb; --border-warning:#fcd982;
+    --text-danger:#b91c1c; --bg-danger:#fef2f2; --border-danger:#fca5a5;
+    --text-pro:#7c3aed; --bg-pro:#f5f3ff;
+    --radius:8px;
+    --sans:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text-primary);font-family:var(--sans);line-height:1.45;
+    -webkit-font-smoothing:antialiased;padding:28px 16px 64px}
+  .wrap{max-width:760px;margin:0 auto}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted)}
+  h1{font-size:22px;font-weight:600;margin:6px 0 6px}
+  .lede{font-size:13px;color:var(--text-secondary);margin:0 0 4px;max-width:60ch}
+  .note{font-size:12px;color:var(--text-muted);margin:10px 0 22px;max-width:66ch}
+  .tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px;border-bottom:1px solid var(--border);padding-bottom:14px}
+  .tab{font-family:var(--mono);font-size:12px;padding:7px 12px;border-radius:999px;border:1px solid var(--border);
+    background:var(--surface-1);color:var(--text-secondary);cursor:pointer}
+  .tab[aria-selected="true"]{background:var(--text-primary);color:#fff;border-color:var(--text-primary)}
+  .view-title{font-size:14px;font-weight:600;margin:0 0 3px}
+  .view-desc{font-size:12px;color:var(--text-secondary);margin:0 0 14px;max-width:64ch}
+  button{font-family:var(--sans);cursor:pointer}
+  .ctl-wrap{margin-top:14px}
+  .ctl-label{font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted);margin-bottom:7px}
+  .ctl{display:flex;flex-wrap:wrap;gap:6px}
+  .ctl button{font-size:12px;padding:6px 11px;border-radius:999px;border:1px solid var(--border);
+    background:var(--surface-1);color:var(--text-secondary)}
+  .ctl button[aria-pressed="true"]{background:var(--bg-accent);color:var(--text-accent);border-color:var(--border-accent)}
+  :focus-visible{outline:2px solid var(--text-accent);outline-offset:2px}
+  .hint{margin-top:14px;font-size:12px;color:var(--text-secondary);min-height:18px}
+  .hint b{font-family:var(--mono);color:var(--text-primary);font-weight:600}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-size:11px;color:var(--text-secondary)}
+  .sw{display:inline-block;width:9px;height:9px;border-radius:2px;vertical-align:middle;margin-right:4px}
+  .clk{cursor:pointer}
+  svg{display:inline-block;vertical-align:-0.14em}
+  footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--border);font-size:11px;color:var(--text-muted);max-width:66ch}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">ATLAS · reusable status component</div>
+  <h1>Status indicators — interactive examples</h1>
+  <p class="lede">One headline-first component with a swappable evidence tier. Pick a view, then change the state below the component to see how it indicates differently.</p>
+  <p class="note">Hand-built visual spec, not the implementation. The build contract is the binding sheet; read these for layout, states, and behavior, and lift nothing from this markup. Skin is deliberately plain: structure is settled first. Service identity shows as text now; icons arrive later off the Work Type lookup.</p>
+
+  <div class="tabs" role="tablist" id="tabs">
+    <button class="tab" role="tab" data-v="va" aria-selected="true">VA rail</button>
+    <button class="tab" role="tab" data-v="parent" aria-selected="false">Parent rollup</button>
+    <button class="tab" role="tab" data-v="scheduled" aria-selected="false">Scheduled period</button>
+    <button class="tab" role="tab" data-v="event" aria-selected="false">Event period</button>
+  </div>
+
+  <div id="app"></div>
+  <div class="hint" id="hint">Tip: click the headline or any marker to see its click-through target.</div>
+  <div class="legend" id="legend"></div>
+
+  <footer>
+    Reflects decisions through the design thread: event markers show completion, not accumulation; scheduled and triggered services share one grid (obligation model); VA carries four distinct terminals and no holds; click-through resolves serviced markers to the Site Visit, unserviced to the CST Event, and the headline to the Work Order.
+  </footer>
+</div>
+
+<script>
+(function(){
+  var ICONS={
+    check:['<path d="M20 6 9 17l-5-5"/>',0],
+    x:['<path d="M18 6 6 18M6 6l12 12"/>',0],
+    alert:['<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',0],
+    play:['<polygon points="7 4 19 12 7 20 7 4"/>',1],
+    minus:['<line x1="5" y1="12" x2="19" y2="12"/>',0],
+    ban:['<circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/>',0],
+    clock:['<circle cx="12" cy="12" r="9"/><polyline points="12 7.5 12 12 15 14"/>',0]
+  };
+  function icon(n){var e=ICONS[n];return '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="'+(e[1]?'currentColor':'none')+'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+e[0]+'</svg>';}
+  function rc(role){
+    if(role==="warning")return{bg:"var(--bg-warning)",tx:"var(--text-warning)",br:"var(--border-warning)"};
+    if(role==="success")return{bg:"var(--bg-success)",tx:"var(--text-success)",br:"var(--border-success)"};
+    if(role==="danger") return{bg:"var(--bg-danger)", tx:"var(--text-danger)", br:"var(--border-danger)"};
+    if(role==="neutral")return{bg:"var(--surface-2)", tx:"var(--text-secondary)",br:"var(--border-strong)"};
+    return{bg:"var(--bg-accent)",tx:"var(--text-accent)",br:"var(--border-accent)"};
+  }
+  var app=document.getElementById("app");
+  var hintEl=document.getElementById("hint");
+  var legendEl=document.getElementById("legend");
+  function hint(t){hintEl.innerHTML='Would open: <b>'+t+'</b>';}
+  function legend(items){legendEl.innerHTML=items.map(function(i){
+    if(i.icon)return '<span>'+i.icon+' '+i.t+'</span>';
+    if(i.dash)return '<span><span class="sw" style="background:transparent;border:1px dashed '+i.c+'"></span>'+i.t+'</span>';
+    if(i.plain)return '<span>'+i.t+'</span>';
+    return '<span><span class="sw" style="background:'+i.c+'"></span>'+i.t+'</span>';
+  }).join("");}
+
+  var state={va:"accepted",parent:"clear",scheduled:"missed",event:"unserviced"};
+
+  /* ---------- VA RAIL ---------- */
+  var VA={
+    open:{stage:0,sub:"Open",tale:"Dispatched, awaiting vendor",badge:"Open",role:"accent"},
+    accepted:{stage:0,sub:"Accepted",tale:"On track",badge:"Accepted",role:"accent"},
+    onsite:{stage:1,sub:"On site",tale:"Vendor on site",badge:"On site",role:"accent"},
+    atrisk:{stage:1,sub:"At risk",tale:"No check-in in window",badge:"At risk",role:"warning"},
+    completed:{stage:2,sub:"Service delivered",tale:"Complete",badge:"Completed",role:"success",term:"success"},
+    failed:{stage:2,sub:"Missed service",tale:"Vendor no-show",badge:"No show",role:"danger",term:"danger"},
+    unsatisfactory:{stage:2,sub:"Callback pending",tale:"Work delivered but contested",badge:"Unsatisfactory",role:"warning",term:"warning"},
+    cancelled:{stage:2,sub:"Cancelled",tale:"Cancelled, not a vendor fault",badge:"Cancelled",role:"neutral",term:"neutral"}
+  };
+  var VAORDER=["open","accepted","onsite","atrisk","completed","failed","unsatisfactory","cancelled"];
+  var VALABEL={open:"Dispatched · Open",accepted:"Accepted",onsite:"On site",atrisk:"At risk",completed:"Completed",failed:"No show",unsatisfactory:"Unsatisfactory",cancelled:"Cancelled"};
+  var STG=["Dispatched","In progress","Outcome"];
+  function renderVA(){
+    var s=VA[state.va],bc=rc(s.role);
+    var railHTML="";
+    for(var i=0;i<STG.length;i++){
+      var done=i<s.stage,cur=i===s.stage,isTerm=(i===2&&s.term);
+      var c,ic="",sz=cur?34:26,style="";
+      if(cur){c=rc(s.role);style="background:"+c.bg+";color:"+c.tx+";border:2px solid "+c.br+";";}
+      else if(isTerm){c=rc(s.term);style="background:"+c.bg+";color:"+c.tx+";border:1px solid "+c.br+";";}
+      else if(done){style="background:var(--bg-success);color:var(--text-success);";}
+      else{style="background:var(--surface-2);color:var(--text-muted);border:1px solid var(--border);";}
+      if(done)ic=icon("check");
+      else if(cur&&s.role==="warning")ic=icon("alert");
+      else if(cur)ic=icon("play");
+      else if(isTerm&&s.term==="success")ic=icon("check");
+      else if(isTerm&&s.term==="danger")ic=icon("x");
+      else if(isTerm&&s.term==="warning")ic=icon("alert");
+      else if(isTerm&&s.term==="neutral")ic=icon("ban");
+      else ic='<span style="font-size:12px">'+(i+1)+'</span>';
+      var line=(i<STG.length-1)?'<div style="position:absolute;top:16px;left:50%;width:100%;height:2px;z-index:0;background:'+(i<s.stage?'var(--text-success)':'var(--border)')+'"></div>':'';
+      var stageLabel=(i===2&&s.term)?s.badge:STG[i];
+      var subHTML=cur?'<div style="display:inline-block;margin-top:6px;font-size:11px;padding:2px 8px;border-radius:999px;background:'+bc.bg+';color:'+bc.tx+'">'+s.sub+'</div>':'';
+      railHTML+='<div style="flex:1;min-width:0;text-align:center;position:relative">'+line
+        +'<div style="width:'+sz+'px;height:'+sz+'px;margin:0 auto;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;position:relative;z-index:1;'+style+'">'+ic+'</div>'
+        +'<div style="font-size:12px;margin-top:8px;color:'+(cur||isTerm?'var(--text-primary)':'var(--text-muted)')+';font-weight:'+(cur?'500':'400')+'">'+stageLabel+'</div>'
+        +subHTML+'</div>';
+    }
+    app.innerHTML='<div class="view-title">Vendor Assignment status rail</div>'
+      +'<div class="view-desc">The primitive: a single record\u2019s lifecycle. Spine stays compact, the current stage shows its substatus, exceptions recolor in place, and the four terminals resolve to one outcome node.</div>'
+      +'<div class="clk" id="vacard" style="background:var(--surface-1);border-radius:12px;padding:1.25rem 1.25rem 1rem;border-left:3px solid '+bc.br+'">'
+        +'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem">'
+          +'<div><div style="font-size:12px;color:var(--text-muted);letter-spacing:.04em">VA-37 · Snow · Kum &amp; Go #412</div>'
+          +'<div style="font-size:13px;color:var(--text-secondary);margin-top:2px">'+s.tale+'</div></div>'
+          +'<div style="font-size:12px;padding:4px 10px;border-radius:999px;background:'+bc.bg+';color:'+bc.tx+'">'+s.badge+'</div>'
+        +'</div><div style="display:flex;align-items:flex-start">'+railHTML+'</div></div>'
+      +ctlBlock("State",VAORDER,VALABEL,state.va,"va");
+    document.getElementById("vacard").onclick=function(){hint("Vendor Assignment VA-37");};
+    legend([]);
+  }
+
+  /* ---------- PARENT ROLLUP ---------- */
+  function parentData(k){
+    var d=[
+      {id:"VA-11",v:"Prime Snow Co",t:"Snow plow",status:"On site",role:"accent",dots:"gggggggg",svc:8},
+      {id:"VA-12",v:"Metro Salt",t:"De-icing",status:"On site",role:"accent",dots:"ggggugg",svc:6},
+      {id:"VA-13",v:"Ace Sidewalk",t:"Sidewalk clear",status:"On site",role:"accent",dots:"ggggg",svc:5}
+    ];
+    if(k==="risk")d[2]={id:"VA-13",v:"Ace Sidewalk",t:"Sidewalk clear",status:"At risk",role:"warning",dots:"gggmm",svc:3,exc:true};
+    return d;
+  }
+  var WOSTG=["Open","In progress","Completed","Invoiced","Closed"];
+  function renderParent(){
+    var vas=parentData(state.parent);
+    var exc=vas.filter(function(x){return x.exc;}).length;
+    var sv=vas.reduce(function(a,x){return a+x.dots.replace(/m/g,"").length;},0);
+    var svc=vas.reduce(function(a,x){return a+x.svc;},0);
+    var hc=rc(exc?"warning":"accent");
+    var rail="";
+    for(var i=0;i<WOSTG.length;i++){
+      var cur=i===1,done=i<1;
+      var line=(i<WOSTG.length-1)?'<div style="position:absolute;top:5px;left:50%;width:100%;height:2px;z-index:0;background:'+(i<1?'var(--text-success)':'var(--border)')+'"></div>':'';
+      rail+='<div style="flex:1;text-align:center;position:relative">'+line
+        +'<div style="width:'+(cur?14:10)+'px;height:'+(cur?14:10)+'px;border-radius:50%;margin:0 auto;position:relative;z-index:1;background:'+(cur?hc.tx:(done?'var(--text-success)':'var(--border-strong)'))+'"></div>'
+        +'<div style="font-size:11px;margin-top:6px;color:'+(cur?'var(--text-primary)':'var(--text-muted)')+';font-weight:'+(cur?'500':'400')+'">'+WOSTG[i]+'</div></div>';
+    }
+    var metric=function(l,v,warn){return '<div style="background:var(--surface-2);border-radius:var(--radius);padding:8px 10px"><div style="font-size:11px;color:var(--text-muted)">'+l+'</div><div style="font-size:20px;font-weight:500;color:'+(warn?'var(--text-warning)':'var(--text-primary)')+'">'+v+'</div></div>';};
+    var sorted=vas.slice().sort(function(a,b){return (b.exc?1:0)-(a.exc?1:0);});
+    var rows=sorted.map(function(x){
+      var c=rc(x.role);
+      var dotsHTML=x.dots.split("").map(function(dc){
+        var st=dc==="g"?"background:var(--text-success)":dc==="u"?"background:var(--border-strong)":"background:transparent;border:1px dashed var(--border-danger)";
+        return '<span style="width:11px;height:11px;border-radius:3px;display:inline-block;'+st+'"></span>';
+      }).join("");
+      return '<div class="clk" data-va="'+x.id+'" style="background:var(--surface-1);border-radius:var(--radius);padding:10px 12px;display:flex;align-items:center;gap:12px;'
+        +(x.exc?'border-left:3px solid '+c.br+';background:'+c.bg+';':'border-left:3px solid transparent;')+'">'
+        +'<div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:500">'+x.v+'</div><div style="font-size:11px;color:var(--text-secondary)">'+x.t+'</div></div>'
+        +'<div style="display:flex;gap:4px;align-items:center">'+dotsHTML+'</div>'
+        +'<div style="font-size:11px;color:var(--text-secondary);width:64px;text-align:right">'+x.svc+' services</div>'
+        +'<div style="font-size:11px;padding:3px 9px;border-radius:999px;background:'+c.bg+';color:'+c.tx+';width:64px;text-align:center">'+x.status+'</div></div>';
+    }).join("");
+    app.innerHTML='<div class="view-title">Parent Work Order rollup</div>'
+      +'<div class="view-desc">Health is the worst state anywhere across every child, not the parent\u2019s own field. One child going at-risk pulls the header loud and floats that row to the top.</div>'
+      +'<div class="clk" id="wocard" style="background:var(--surface-1);border-radius:12px;padding:1.25rem;border-left:3px solid '+hc.br+'">'
+        +'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">'
+          +'<div><div style="font-size:12px;color:var(--text-muted);letter-spacing:.04em">WO-1042 · Parent · Feb billing period · Kum &amp; Go #412</div>'
+          +'<div style="font-size:14px;color:var(--text-primary);margin-top:3px;font-weight:500">'+(exc?exc+' vendor at risk · WO health compromised':'On track · all vendors performing')+'</div></div>'
+          +'<div style="font-size:12px;padding:4px 10px;border-radius:999px;background:'+hc.bg+';color:'+hc.tx+'">In progress</div></div>'
+        +'<div style="display:flex;align-items:center;margin-bottom:16px">'+rail+'</div>'
+        +'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">'+metric("Vendors",vas.length)+metric("Site visits",sv)+metric("Services",svc)+metric("Exceptions",exc,exc>0)+'</div>'
+      +'</div><div style="margin-top:12px;display:flex;flex-direction:column;gap:8px">'+rows+'</div>'
+      +ctlBlock("Scenario",["clear","risk"],{clear:"All clear",risk:"Sidewalk vendor goes dark"},state.parent,"parent");
+    document.getElementById("wocard").onclick=function(){hint("Work Order WO-1042 (parent)");};
+    Array.prototype.forEach.call(document.querySelectorAll("[data-va]"),function(el){
+      el.onclick=function(e){e.stopPropagation();hint("Vendor Assignment "+el.getAttribute("data-va"));};
+    });
+    legend([{c:"var(--text-success)",t:"Visit + services"},{c:"var(--border-strong)",t:"Visit, no capture"},{dash:true,c:"var(--border-danger)",t:"Expected, missing"}]);
+  }
+
+  /* ---------- SCHEDULED PERIOD ---------- */
+  function schedData(k){
+    // base scheduled weekly mow + monthly wet check marker
+    var w=[
+      {s:"done",r:"6/28",markers:[{t:"Wet check",kind:"sched",st:"done",rec:"Site Visit SV-3301"}]},
+      {s:"done",r:"7/5"},
+      {s:"current",r:"7/12"},
+      {s:"planned",r:"7/19"},
+      {s:"planned",r:"7/26"}
+    ];
+    var head={role:"accent",status:"On schedule",sub:"On schedule",tale:"All scheduled services on track."};
+    var trig=null;
+    if(k==="missed"){w[1].s="missed";head={role:"warning",status:"In progress",sub:"Service missed",tale:"Mow missed the week of Jul 5. Three services remain this period."};}
+    if(k==="onrequest"){
+      w[2].markers=[{t:"Tree trim",kind:"trig",st:"done",rec:"Site Visit SV-3319 (on-request)"}];
+      trig={label:"On-request: 1 tree trim serviced"};
+      head={role:"accent",status:"In progress",sub:"On schedule",tale:"Scheduled work on track. One on-request service serviced this period."};
+    }
+    return {w:w,head:head,trig:trig};
+  }
+  function schedMeterState(k){
+    // 5 mow segments
+    var base=["done","done","current","planned","planned"];
+    if(k==="missed")base=["done","missed","current","planned","planned"];
+    return base;
+  }
+  function renderScheduled(){
+    var d=schedData(state.scheduled),hc=rc(d.head.role);
+    var segs=schedMeterState(state.scheduled);
+    var segColor={done:"var(--text-success)",missed:"var(--text-danger)",current:"var(--text-accent)",planned:"var(--border-strong)"};
+    var segHTML=segs.map(function(s,i){
+      var r=i===0?"5px 0 0 5px":i===segs.length-1?"0 5px 5px 0":"0";
+      return '<span style="flex:1;height:9px;border-radius:'+r+';background:'+segColor[s]+'"></span>';
+    }).join("");
+    var doneCount=segs.filter(function(s){return s==="done";}).length;
+    var trigChip=d.trig?'<span style="font-size:12px;padding:2px 8px;border-radius:999px;background:var(--bg-pro);color:var(--text-pro);border:1px dashed var(--text-pro)">'+d.trig.label+'</span>':'';
+    function cellState(s){
+      if(s==="done")return{bg:"var(--bg-success)",tx:"var(--text-success)",ic:"check"};
+      if(s==="missed")return{bg:"var(--bg-danger)",tx:"var(--text-danger)",ic:"x"};
+      if(s==="current")return{bg:"var(--bg-accent)",tx:"var(--text-accent)",ic:"play"};
+      return{bg:"var(--surface-2)",tx:"var(--text-muted)",ic:"clock"};
+    }
+    var strip=d.w.map(function(w){
+      var c=cellState(w.s);
+      var mk=(w.markers||[]).map(function(m){
+        var dashed=m.kind==="trig";
+        return '<div class="clk" data-rec="'+m.rec+'" style="margin-top:5px;font-size:10px;padding:2px 5px;border-radius:5px;background:var(--bg-pro);color:var(--text-pro);'+(dashed?'border:1px dashed var(--text-pro);':'')+'">'+m.t+(dashed?' · on request':'')+'</div>';
+      }).join("");
+      var recCell=w.s==="missed"?"scheduled service line (obligation)":w.s==="done"||w.s==="current"?"Site Visit for this week":"scheduled service line (not yet due)";
+      return '<div class="clk" data-rec="'+recCell+'" style="flex:1;min-width:0;border-radius:var(--radius);background:'+c.bg+';padding:10px 4px 6px;display:flex;flex-direction:column;align-items:center;gap:4px">'
+        +'<div style="font-size:18px;color:'+c.tx+'">'+icon(c.ic)+'</div>'+mk
+        +'<div style="font-size:10px;color:var(--text-muted);margin-top:auto">'+w.r+'</div></div>';
+    }).join("");
+    app.innerHTML='<div class="view-title">Scheduled period · monthly landscape</div>'
+      +'<div class="view-desc">Headline first, calendar demoted to quiet evidence. Scheduled services are drawn as cells up front, so an empty slot past its week means missed. A triggered on-request service appears mid-period as its own marker, and the meter counts it separately from the scheduled fraction.</div>'
+      +'<div class="clk" id="scard" style="background:var(--surface-1);border-radius:12px;padding:1.1rem 1.2rem;border-left:3px solid '+hc.br+'">'
+        +'<div style="font-size:11px;color:var(--text-muted);letter-spacing:.03em;margin-bottom:8px">WO-2210 · Monthly · Landscape · Kum &amp; Go #412 · July 2026</div>'
+        +'<div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">'
+          +'<span style="font-size:17px;font-weight:500">'+d.head.status+'</span>'
+          +'<span style="font-size:12px;padding:3px 10px;border-radius:999px;background:'+hc.bg+';color:'+hc.tx+';display:inline-flex;align-items:center;gap:5px">'+(d.head.role==="warning"?icon("alert"):"")+d.head.sub+'</span></div>'
+        +'<div style="font-size:13px;color:var(--text-secondary);margin-bottom:14px">'+d.head.tale+'</div>'
+        +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">'
+          +'<div style="flex:1;min-width:160px;display:flex;gap:3px">'+segHTML+'</div>'
+          +'<span style="font-size:12px;color:var(--text-secondary);white-space:nowrap">'+doneCount+' of 5 mows</span>'
+          +'<span style="font-size:12px;padding:2px 8px;border-radius:999px;background:var(--bg-pro);color:var(--text-pro)">Wet check done</span>'+trigChip+'</div>'
+        +'<div style="border-top:.5px solid var(--border);margin:14px 0 10px"></div>'
+        +'<div style="font-size:11px;color:var(--text-muted);margin-bottom:8px">This period</div>'
+        +'<div style="display:flex;gap:5px">'+strip+'</div></div>'
+      +ctlBlock("Scenario",["onschedule","missed","onrequest"],{onschedule:"On schedule",missed:"Scheduled service missed",onrequest:"On-request service added"},state.scheduled,"scheduled");
+    document.getElementById("scard").onclick=function(){hint("Work Order WO-2210");};
+    Array.prototype.forEach.call(document.querySelectorAll("[data-rec]"),function(el){
+      el.onclick=function(e){e.stopPropagation();hint(el.getAttribute("data-rec"));};
+    });
+    legend([{c:"var(--text-success)",t:"Done"},{c:"var(--text-danger)",t:"Missed"},{c:"var(--text-accent)",t:"Current"},{c:"var(--border-strong)",t:"Planned"},{plain:true,t:"Dashed marker = triggered, not scheduled"}]);
+  }
+
+  /* ---------- EVENT PERIOD ---------- */
+  function eventData(k){
+    // NO inches. marker = service text + completion state.
+    var w=[
+      {r:"12/28\u20131/3",ev:[{svc:"Plow",st:"serviced"}]},
+      {r:"1/4\u201310",ev:[{svc:"Plow + salt",st:"serviced"},{svc:"Salt",st:"serviced"}]},
+      {r:"1/11\u201317",ev:[{svc:"Plow",st:"serviced"}]},
+      {r:"1/18\u201324",cur:true,ev:[{svc:"Plow",st:"serviced"}]},
+      {r:"1/25\u201331",ev:[]}
+    ];
+    var head={role:"accent",status:"In progress",sub:"All events serviced",tale:"Every CST event this period has a site visit."};
+    if(k==="unserviced"){w[2].ev[0].st="unserviced";head={role:"warning",status:"In progress",sub:"Event unserviced",tale:"CST event the week of Jan 11 has no site visit."};}
+    if(k==="inprogress"){w[3].ev[0].st="current";head={role:"accent",status:"In progress",sub:"Servicing in progress",tale:"Latest CST event is being serviced now."};}
+    return{w:w,head:head};
+  }
+  function renderEvent(){
+    var d=eventData(state.event),hc=rc(d.head.role);
+    // meter = events to date
+    var evStates=[];d.w.forEach(function(w){w.ev.forEach(function(e){evStates.push(e.st);});});
+    var segColor={serviced:"var(--text-success)",unserviced:"var(--text-danger)",current:"var(--text-accent)"};
+    var segHTML=evStates.map(function(s,i){
+      var r=i===0?"5px 0 0 5px":i===evStates.length-1?"0 5px 5px 0":"0";
+      return '<span style="flex:1;height:9px;border-radius:'+r+';background:'+segColor[s]+'"></span>';
+    }).join("");
+    var unserv=evStates.filter(function(s){return s==="unserviced";}).length;
+    function evColor(s){
+      if(s==="serviced")return{bg:"var(--bg-success)",tx:"var(--text-success)",rec:"Site Visit"};
+      if(s==="unserviced")return{bg:"var(--bg-danger)",tx:"var(--text-danger)",rec:"CST Event (no visit)"};
+      return{bg:"var(--bg-accent)",tx:"var(--text-accent)",rec:"Site Visit (in progress)"};
+    }
+    var strip=d.w.map(function(w){
+      var border=w.cur?"1px solid var(--border-accent)":".5px solid var(--border)";
+      var inner;
+      if(w.ev.length===0){inner='<div style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:16px">'+icon("minus")+'</div>';}
+      else{inner=w.ev.map(function(e){var c=evColor(e.st);
+        return '<div class="clk" data-rec="'+c.rec+'" style="background:'+c.bg+';border-radius:6px;padding:5px 6px;font-size:12px;font-weight:500;color:'+c.tx+'">'+e.svc+'</div>';
+      }).join("");}
+      return '<div style="flex:1;min-width:0;border-radius:var(--radius);border:'+border+';background:var(--surface-2);padding:7px 6px;display:flex;flex-direction:column;gap:5px;min-height:72px">'
+        +inner+'<div style="font-size:10px;color:var(--text-muted);margin-top:auto;text-align:center">'+w.r+'</div></div>';
+    }).join("");
+    app.innerHTML='<div class="view-title">Event period · monthly snow</div>'
+      +'<div class="view-desc">Same headline-first mold, but weeks fill retrospectively from CST events instead of a schedule, so an empty week just means no storm. Markers show the service and whether it happened, not the snowfall total. The meter has no denominator, because weather has no target.</div>'
+      +'<div class="clk" id="ecard" style="background:var(--surface-1);border-radius:12px;padding:1.1rem 1.2rem;border-left:3px solid '+hc.br+'">'
+        +'<div style="font-size:11px;color:var(--text-muted);letter-spacing:.03em;margin-bottom:8px">WO-3480 · Monthly · Snow &amp; ice · Kum &amp; Go #412 · January 2026 · viewing Jan 21</div>'
+        +'<div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">'
+          +'<span style="font-size:17px;font-weight:500">'+d.head.status+'</span>'
+          +'<span style="font-size:12px;padding:3px 10px;border-radius:999px;background:'+hc.bg+';color:'+hc.tx+';display:inline-flex;align-items:center;gap:5px">'+(d.head.role==="warning"?icon("alert"):"")+d.head.sub+'</span></div>'
+        +'<div style="font-size:13px;color:var(--text-secondary);margin-bottom:14px">'+d.head.tale+'</div>'
+        +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">'
+          +'<div style="flex:1;min-width:160px;display:flex;gap:3px">'+segHTML+'</div>'
+          +'<span style="font-size:12px;color:var(--text-secondary);white-space:nowrap">'+evStates.length+' events to date · '+unserv+' unserviced</span></div>'
+        +'<div style="border-top:.5px solid var(--border);margin:14px 0 10px"></div>'
+        +'<div style="font-size:11px;color:var(--text-muted);margin-bottom:8px">This period · by week</div>'
+        +'<div style="display:flex;gap:6px;align-items:stretch">'+strip+'</div></div>'
+      +ctlBlock("Scenario",["allserviced","unserviced","inprogress"],{allserviced:"All events serviced",unserviced:"Event unserviced",inprogress:"Servicing in progress"},state.event,"event");
+    document.getElementById("ecard").onclick=function(){hint("Work Order WO-3480");};
+    Array.prototype.forEach.call(document.querySelectorAll("[data-rec]"),function(el){
+      el.onclick=function(e){e.stopPropagation();hint(el.getAttribute("data-rec"));};
+    });
+    legend([{c:"var(--text-success)",t:"Serviced"},{c:"var(--text-danger)",t:"Unserviced"},{c:"var(--text-accent)",t:"In progress"},{plain:true,t:"Empty week = no CST event"},{plain:true,t:"Marker text is the service; icons later"}]);
+  }
+
+  /* ---------- controls + routing ---------- */
+  function ctlBlock(label,keys,labels,active,view){
+    var btns=keys.map(function(k){
+      return '<button data-set="'+view+'" data-key="'+k+'" aria-pressed="'+(k===active)+'">'+labels[k]+'</button>';
+    }).join("");
+    return '<div class="ctl-wrap"><div class="ctl-label">'+label+'</div><div class="ctl">'+btns+'</div></div>';
+  }
+  function renderView(v){
+    if(v==="va")renderVA();
+    else if(v==="parent")renderParent();
+    else if(v==="scheduled")renderScheduled();
+    else renderEvent();
+    // wire control buttons
+    Array.prototype.forEach.call(document.querySelectorAll("[data-set]"),function(b){
+      b.onclick=function(){state[b.getAttribute("data-set")]=b.getAttribute("data-key");renderView(current);hintReset();};
+    });
+  }
+  function hintReset(){hintEl.innerHTML='Tip: click the headline or any marker to see its click-through target.';}
+
+  var current="va";
+  var tabs=document.getElementById("tabs");
+  Array.prototype.forEach.call(tabs.querySelectorAll(".tab"),function(t){
+    t.onclick=function(){
+      current=t.getAttribute("data-v");
+      Array.prototype.forEach.call(tabs.querySelectorAll(".tab"),function(x){x.setAttribute("aria-selected",x===t);});
+      renderView(current);hintReset();
+    };
+  });
+  renderView("va");
+})();
+</script>
+</body>
+</html>
